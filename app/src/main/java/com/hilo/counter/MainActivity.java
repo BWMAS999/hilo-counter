@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView desc = new TextView(this);
-        desc.setText("\n1. 点下面按钮开启「悬浮窗」权限\n2. 再去系统设置里开启「无障碍服务」\n3. 回到牌桌，计数会自动更新\n");
+        desc.setText("\n【使用步骤】\n1. 点下面按钮开启「悬浮窗」权限\n2. 点「③ 显示悬浮窗」把它浮起来\n3. 拖动顶部数字可移动小窗\n\n【怎么记】\n发 2~6 → 点 +1\n发 7~9 → 不点\n发 10/J/Q/K/A → 点 -1\n点错了点 ↩ 撤销\n\n【8副牌】发到 208 张会提示该洗牌\n洗牌后点『清零』重新计\n\n【推荐下注】按 TC 自动显示\n");
         desc.setTextSize(14);
         root.addView(desc);
 
@@ -43,17 +43,9 @@ public class MainActivity extends Activity {
         });
         root.addView(btnOverlay);
 
-        Button btnAcc = new Button(this);
-        btnAcc.setText("② 开启无障碍服务");
-        btnAcc.setOnClickListener(v -> {
-            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            startActivity(i);
-            Toast.makeText(this, "在列表里找到「Hi-Lo 记牌器」并打开", Toast.LENGTH_LONG).show();
-        });
-        root.addView(btnAcc);
 
         Button btnStart = new Button(this);
-        btnStart.setText("③ 显示悬浮窗");
+        btnStart.setText("② 显示悬浮窗");
         btnStart.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 Toast.makeText(this, "请先开启悬浮窗权限", Toast.LENGTH_SHORT).show();
