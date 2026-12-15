@@ -8,8 +8,8 @@
 
     <application
         android:allowBackup="true"
-        android:label="Hi-Lo记牌器"
-        android:icon="@android:drawable/ic_menu_myplaces"
+        android:label="MTBJ"
+        android:icon="@drawable/ic_victory"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
@@ -24,6 +24,10 @@
         <service
             android:name=".FloatingService"
             android:exported="false" />
+        <activity
+            android:name=".StrategyActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <service
             android:name=".HiLoAccessibilityService"
