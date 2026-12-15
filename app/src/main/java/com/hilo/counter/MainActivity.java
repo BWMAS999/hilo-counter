@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
         root.setPadding(40, 80, 40, 40);
 
         TextView title = new TextView(this);
-        title.setText("Hi-Lo 记牌器");
+        title.setText("MTBJ");
         title.setTextSize(26);
         root.addView(title);
 
