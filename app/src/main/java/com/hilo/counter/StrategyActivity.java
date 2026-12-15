@@ -63,9 +63,6 @@ public class StrategyActivity extends Activity {
         // ===== 我的点数选择 =====
         addLabel(root, "① 我的手牌总点数（点一下选中）");
         LinearLayout gridMy = new LinearLayout(this);
-        gridMy.setOrientation(LinearLayout.HORIZONTAL);
-        gridMy.setWrapContentToRow(false);
-        // 用两行：4-12, 13-21
         gridMy.setOrientation(LinearLayout.VERTICAL);
         LinearLayout r1 = new LinearLayout(this);
         LinearLayout r2 = new LinearLayout(this);
@@ -92,6 +89,24 @@ public class StrategyActivity extends Activity {
         toggles.addView(bSoft);
         toggles.addView(bPair);
         root.addView(toggles);
+
+        // 对子点数（选了点数和 pair=true）
+        TextView tvPairLabel = new TextView(this);
+        tvPairLabel.setText("对子点数（对子才需选）");
+        tvPairLabel.setTextColor(Color.parseColor("#8b95a5"));
+        tvPairLabel.setTextSize(12);
+        root.addView(tvPairLabel);
+        LinearLayout pairRow = new LinearLayout(this);
+        pairRow.setOrientation(LinearLayout.HORIZONTAL);
+        final String[] P_LABELS = {"2","3","4","5","6","7","8","9","10","A"};
+        for (int i = 0; i < P_LABELS.length; i++) {
+            final int pr = (i == 9) ? 11 : (i + 2);
+            Button b = new Button(this);
+            b.setText(P_LABELS[i]);
+            b.setOnClickListener(v -> { pair = true; pairRank = pr; refresh(); });
+            pairRow.addView(b);
+        }
+        root.addView(pairRow);
 
         // ===== 庄家明牌 =====
         addLabel(root, "② 庄家明牌");
