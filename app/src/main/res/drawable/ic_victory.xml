@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 背景：深蓝渐层圆 -->
+    <path
+        android:pathData="M54,54 m=-54,0 a54,54 0 1,0 108,0 a54,54 0 1,0 -108,0"
+        android:fillColor="#0F1A2E" />
+
+    <!-- 金色光环 -->
+    <path
+        android:pathData="M54,54 m=-44,0 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0"
+        android:strokeColor="#F5C542"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeAlpha="0.55" />
+
+    <!-- 奖杯把手（左） -->
+    <path
+        android:pathData="M33,32 C22,32 22,44 30,48"
+        android:strokeColor="#F5C542"
+        android:strokeWidth="4"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+
+    <!-- 奖杯把手（右） -->
+    <path
+        android:pathData="M75,32 C86,32 86,44 78,48"
+        android:strokeColor="#F5C542"
+        android:strokeWidth="4"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round" />
+
+    <!-- 奖杯杯体 -->
+    <path
+        android:pathData="M36,28 h36 v18 c0,12 -8,20 -18,20 c-10,0 -18,-8 -18,-20 z"
+        android:fillColor="#F5C542" />
+
+    <!-- 杯体高光 -->
+    <path
+        android:pathData="M42,32 h6 v14 h-6 z"
+        android:fillColor="#FFF3BF"
+        android:fillAlpha="0.8" />
+
+    <!-- 杯座支柱 -->
+    <path
+        android:pathData="M50,66 h8 v10 h-8 z"
+        android:fillColor="#D9A400" />
+
+    <!-- 底座 -->
+    <path
+        android:pathData="M38,76 h32 v8 h-32 z"
+        android:fillColor="#F5C542" />
+    <path
+        android:pathData="M34,84 h40 v6 h-40 z"
+        android:fillColor="#D9A400" />
+
+    <!-- 星 -->
+    <path
+        android:pathData="M54,36 l3.2,6.5 7.2,1 -5.2,5.1 1.2,7.2 -6.4,-3.4 -6.4,3.4 1.2,-7.2 -5.2,-5.1 7.2,-1 z"
+        android:fillColor="#0F1A2E" />
+</vector>
