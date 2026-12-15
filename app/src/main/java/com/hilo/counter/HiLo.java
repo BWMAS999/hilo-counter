@@ -1,30 +1,81 @@
 package com.hilo.counter;
 
 /**
- * Hi-Lo 计数核心逻辑
- * 2-6 → +1, 7-9 → 0, 10/J/Q/K/A → -1
+ * Hi-Lo 计数核心 + 洗牌判定 + 推荐下注
+ * 规则：2-6 → +1，7-9 → 0，10/J/Q/K/A → -1
+ * 本桌：8 副牌（416 张），发到一半（208 张）重新洗牌
  */
 public class HiLo {
+
+    /** 总副数（本桌 8 副 · 见截图「玩八副牌」） */
+    public static final int TOTAL_DECKS = 8;
+    /** 总牌数 */
+    public static final int TOTAL_CARDS = TOTAL_DECKS * 52;   // 416
+    /** 洗牌点：发到 50% 即重新洗牌 */
+    public static final int SHUFFLE_AT = TOTAL_CARDS / 2;      // 208
+
+    /** 剩余副数（用于 TC） */
+    public static double decksRemaining(int cardsSeen) {
+        int remain = TOTAL_CARDS - cardsSeen;
+        if (remain < 0) remain = 0;
+        double d = remain / 52.0;
+        if (d < 0.5) d = 0.5;
+        return d;
+    }
+
+    /** 真实计数 TC */
+    public static double trueCount(int runningCount, int cardsSeen) {
+        return runningCount / decksRemaining(cardsSeen);
+    }
+
+    /** 距离洗牌还剩多少张 */
+    public static int cardsToShuffle(int cardsSeen) {
+        int left = SHUFFLE_AT - cardsSeen;
+        return left < 0 ? 0 : left;
+    }
+
+    /** 是否该洗牌了 */
+    public static boolean shouldShuffle(int cardsSeen) {
+        return cardsSeen >= SHUFFLE_AT;
+    }
+
+    /**
+     * 推荐下注（单位：基础注 = 1）
+     * 前 5% 牌（约 20 张）观望不下注
+     * TC<1 → 1 注(最小)  TC 2 → 2 注  TC 3 → 3 注  TC 4 → 4 注  TC 5+ → 5 注(封顶)
+     */
+    public static int betUnits(int runningCount, int cardsSeen) {
+        if (cardsSeen < TOTAL_CARDS / 20) return 0;
+        double tc = trueCount(runningCount, cardsSeen);
+        if (tc < 2) return 1;
+        if (tc < 3) return 2;
+        if (tc < 4) return 3;
+        if (tc < 5) return 4;
+        return 5;
+    }
+
+    /** 推荐下注文案 */
+    public static String betText(int runningCount, int cardsSeen) {
+        if (cardsSeen < TOTAL_CARDS / 20) return "观望 · 刚开局先别加注";
+        int u = betUnits(runningCount, cardsSeen);
+        if (u >= 5) return u + " 注（封顶 · 优势很大）";
+        if (u == 1) return "1 注（最小注）";
+        return u + " 注（基础注的 " + u + " 倍）";
+    }
 
     /** 把一段文字解析成牌面点数；解析不出来返回 null */
     public static String parseRank(String text) {
         if (text == null) return null;
         String s = text.trim().toUpperCase();
         if (s.isEmpty()) return null;
-
-        // 去掉花色符号，保留点数
         s = s.replace("♠", "").replace("♥", "").replace("♦", "").replace("♣", "")
              .replace("黑桃", "").replace("红桃", "").replace("方片", "").replace("梅花", "")
              .replace(" ", "").trim();
 
         if (s.isEmpty()) return null;
-
-        // 直接是点数
         if (s.matches("^(10|[2-9]|[AJQK])$")) {
             return s;
         }
-        // 比如 "10♦" 已被花色去掉 → 上面已处理
-        // 带其它后缀的，取开头
         if (s.startsWith("10")) return "10";
         char c = s.charAt(0);
         if (c >= '2' && c <= '9') return String.valueOf(c);
@@ -41,12 +92,5 @@ public class HiLo {
             case "10": case "J": case "Q": case "K": case "A": return -1;
             default: return 0;
         }
-    }
-
-    /** 真实计数 = 运行计数 / 剩余副数 */
-    public static double trueCount(int runningCount, int cardsRemaining) {
-        double decks = cardsRemaining / 52.0;
-        if (decks <= 0.25) decks = 0.25; // 防止除以 0
-        return runningCount / decks;
     }
 }
