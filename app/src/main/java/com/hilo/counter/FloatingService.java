@@ -34,7 +34,7 @@ public class FloatingService extends Service {
     private View view;
     private WindowManager.LayoutParams lp;
 
-    private TextView tvCount, tvDetail, tvShuffle, tvBet;
+    private TextView tvCount, tvDetail, tvShuffle, tvBet, tvIdx;
     private Button bVib, bSnd;
 
     private int runningCount = 0;
@@ -171,6 +171,14 @@ public class FloatingService extends Service {
         tvBet.setPadding(0, 4, 0, 4);
         root.addView(tvBet);
 
+        // ===== 指数提醒行 =====
+        tvIdx = new TextView(this);
+        tvIdx.setTextColor(Color.parseColor("#7fe0a0"));
+        tvIdx.setTextSize(10);
+        tvIdx.setGravity(Gravity.CENTER);
+        tvIdx.setPadding(0, 2, 0, 2);
+        root.addView(tvIdx);
+
         // ===== 第一排按钮：+1 / -1 / 撤销 =====
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
@@ -241,6 +249,19 @@ public class FloatingService extends Service {
         row2.addView(bReset);
         root.addView(row2);
 
+        // ===== 第三排：策略按钮 =====
+        LinearLayout row3 = new LinearLayout(this);
+        row3.setOrientation(LinearLayout.HORIZONTAL);
+        Button bStrategy = new Button(this);
+        bStrategy.setText("策略面板");
+        bStrategy.setOnClickListener(v -> {
+            Intent i = new Intent(FloatingService.this, StrategyActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+        row3.addView(bStrategy);
+        root.addView(row3);
+
         return root;
     }
 
@@ -264,10 +285,29 @@ public class FloatingService extends Service {
         // 推荐下注
         tvBet.setText("推荐下注：" + HiLo.betText(runningCount, cardsSeen));
 
+        // 指数策略提醒（行内显示头1~2条）
+        java.util.List<String> idx = Strategy.indexReminders(tc);
+        if (idx.isEmpty()) {
+            tvIdx.setText("指数策略：暂无（按基本策略）");
+            tvIdx.setTextColor(Color.parseColor("#8b95a5"));
+        } else {
+            StringBuilder sb = new StringBuilder("指数:");
+            for (int i = 0; i < Math.min(2, idx.size()); i++) {
+                sb.append(" ").append(idx.get(i));
+                if (i < Math.min(2, idx.size()) - 1) sb.append(" ·");
+            }
+            tvIdx.setText(sb.toString());
+            tvIdx.setTextColor(Color.parseColor("#7fe0a0"));
+        }
+
         // 开关状态
         bVib.setText(vibrateOn ? "震动 ●" : "震动 ○");
         bSnd.setText(soundOn ? "音效 ●" : "音效 ○");
     }
+
+    /** 供 StrategyActivity 读取当前计数 */
+    public int getRunningCount() { return runningCount; }
+    public int getCardsSeen() { return cardsSeen; }
 
     public static void updateCount(int rc, int seen) {
         if (instance == null) return;
