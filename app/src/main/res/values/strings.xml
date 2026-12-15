@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hi-Lo记牌器</string>
+    <string name="app_name">MTBJ</string>
     <string name="acc_desc">读取牌桌牌面文字，自动统计 Hi-Lo 计数</string>
 </resources>
