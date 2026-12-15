@@ -1,10 +1,18 @@
 package com.hilo.counter;
 
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Build;
 import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -14,25 +22,53 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 悬浮窗计数服务：屏幕上一直显示 Hi-Lo 计数小窗
- * 可拖动，含 +1 / -1 / 清零 按钮
+ * 悬浮窗计数服务（手动版）
+ * 功能：+1 / -1 / 撤销 / 清零
+ *      震动反馈开关、音效开关
+ *      8 副牌 · 发到 208 张提示洗牌
+ *      推荐下注（按 Hi-Lo TC）
  */
 public class FloatingService extends Service {
 
     private WindowManager wm;
     private View view;
-    private TextView tvCount, tvDetail;
+    private WindowManager.LayoutParams lp;
+
+    private TextView tvCount, tvDetail, tvShuffle, tvBet;
+    private Button bVib, bSnd;
+
     private int runningCount = 0;
     private int cardsSeen = 0;
+    /** 操作历史，用于「撤销」 */
+    private final java.util.ArrayList<Integer> history = new java.util.ArrayList<>();
+
+    private boolean vibrateOn = true;
+    private boolean soundOn = true;
+
+    private Vibrator vibrator;
+    private ToneGenerator toneGen;
+    private SharedPreferences sp;
+
+    public static FloatingService instance;
 
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        sp = getSharedPreferences("hilo_prefs", Context.MODE_PRIVATE);
+        vibrateOn = sp.getBoolean("vibrate", true);
+        soundOn = sp.getBoolean("sound", true);
+
+        vibrator = getVibrator();
+        try {
+            toneGen = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+        } catch (Exception e) {
+            toneGen = null;
+        }
+
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         view = buildView();
-
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+        lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -42,7 +78,8 @@ public class FloatingService extends Service {
         lp.x = 20;
         lp.y = 200;
 
-        view.setOnTouchListener(new View.OnTouchListener() {
+        // 顶部计数区作为拖动把手（按钮仍可正常点击）
+        View.OnTouchListener dragListener = new View.OnTouchListener() {
             float downX, downY;
             int startX, startY;
             @Override
@@ -51,72 +88,186 @@ public class FloatingService extends Service {
                     case MotionEvent.ACTION_DOWN:
                         downX = e.getRawX(); downY = e.getRawY();
                         startX = lp.x; startY = lp.y;
-                        return false;
+                        return true;
                     case MotionEvent.ACTION_MOVE:
                         lp.x = startX + (int) (e.getRawX() - downX);
                         lp.y = startY + (int) (e.getRawY() - downY);
                         wm.updateViewLayout(view, lp);
-                        return false;
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        return true;
                 }
                 return false;
             }
-        });
+        };
+        tvCount.setOnTouchListener(dragListener);
+        tvDetail.setOnTouchListener(dragListener);
 
         wm.addView(view, lp);
         render();
+    }
+
+    private Vibrator getVibrator() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            return vm != null ? vm.getDefaultVibrator() : null;
+        }
+        return (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
+    /** 震动反馈 */
+    private void doVibrate(long ms) {
+        if (!vibrateOn || vibrator == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                vibrator.vibrate(ms);
+            }
+        } catch (Exception ignore) {}
+    }
+
+    /** 音效反馈 */
+    private void doBeep(boolean up) {
+        if (!soundOn || toneGen == null) return;
+        try {
+            toneGen.startTone(up ? ToneGenerator.TONE_PROP_BEEP : ToneGenerator.TONE_PROP_BEEP2, 60);
+        } catch (Exception ignore) {}
     }
 
     private View buildView() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#CC1b1f27"));
-        root.setPadding(40, 30, 40, 30);
+        root.setPadding(40, 24, 40, 24);
 
+        // ===== 顶部：计数大数字 =====
         tvCount = new TextView(this);
         tvCount.setTextColor(Color.parseColor("#e8ecf1"));
-        tvCount.setTextSize(48);
+        tvCount.setTextSize(44);
         tvCount.setGravity(Gravity.CENTER);
+        root.addView(tvCount);
 
+        // ===== 详情行：已记/剩余/TC =====
         tvDetail = new TextView(this);
         tvDetail.setTextColor(Color.parseColor("#8b95a5"));
-        tvDetail.setTextSize(12);
+        tvDetail.setTextSize(11);
         tvDetail.setGravity(Gravity.CENTER);
+        root.addView(tvDetail);
 
-        LinearLayout btns = new LinearLayout(this);
-        btns.setOrientation(LinearLayout.HORIZONTAL);
+        // ===== 洗牌提示行 =====
+        tvShuffle = new TextView(this);
+        tvShuffle.setTextColor(Color.parseColor("#64d38a"));
+        tvShuffle.setTextSize(11);
+        tvShuffle.setGravity(Gravity.CENTER);
+        root.addView(tvShuffle);
+
+        // ===== 推荐下注行 =====
+        tvBet = new TextView(this);
+        tvBet.setTextColor(Color.parseColor("#ffcc52"));
+        tvBet.setTextSize(12);
+        tvBet.setGravity(Gravity.CENTER);
+        tvBet.setPadding(0, 4, 0, 4);
+        root.addView(tvBet);
+
+        // ===== 第一排按钮：+1 / -1 / 撤销 =====
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
 
         Button bPlus = new Button(this);
         bPlus.setText("+1");
-        bPlus.setOnClickListener(v -> { runningCount += 1; cardsSeen += 1; render(); });
+        bPlus.setOnClickListener(v -> {
+            runningCount += 1; cardsSeen += 1; history.add(1);
+            doVibrate(30); doBeep(true);
+            render();
+        });
 
         Button bMinus = new Button(this);
         bMinus.setText("-1");
-        bMinus.setOnClickListener(v -> { runningCount -= 1; cardsSeen += 1; render(); });
+        bMinus.setOnClickListener(v -> {
+            runningCount -= 1; cardsSeen += 1; history.add(-1);
+            doVibrate(30); doBeep(false);
+            render();
+        });
+
+        Button bUndo = new Button(this);
+        bUndo.setText("↩");
+        bUndo.setOnClickListener(v -> {
+            if (!history.isEmpty()) {
+                int last = history.remove(history.size() - 1);
+                runningCount -= last;
+                cardsSeen -= 1;
+                if (cardsSeen < 0) cardsSeen = 0;
+                doVibrate(15);
+                render();
+            }
+        });
+
+        row1.addView(bPlus);
+        row1.addView(bMinus);
+        row1.addView(bUndo);
+        root.addView(row1);
+
+        // ===== 第二排：震动 / 音效 / 清零 =====
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+
+        bVib = new Button(this);
+        bSnd = new Button(this);
+        bVib.setOnClickListener(v -> {
+            vibrateOn = !vibrateOn;
+            sp.edit().putBoolean("vibrate", vibrateOn).apply();
+            render();
+        });
+        bSnd.setOnClickListener(v -> {
+            soundOn = !soundOn;
+            sp.edit().putBoolean("sound", soundOn).apply();
+            if (soundOn) doBeep(true);
+            render();
+        });
 
         Button bReset = new Button(this);
         bReset.setText("清零");
         bReset.setPadding(10, 0, 10, 0);
-        bReset.setOnClickListener(v -> { runningCount = 0; cardsSeen = 0; render(); });
+        bReset.setOnClickListener(v -> {
+            runningCount = 0; cardsSeen = 0; history.clear();
+            doVibrate(60);
+            render();
+        });
 
-        btns.addView(bPlus);
-        btns.addView(bMinus);
-        btns.addView(bReset);
+        row2.addView(bVib);
+        row2.addView(bSnd);
+        row2.addView(bReset);
+        root.addView(row2);
 
-        root.addView(tvCount);
-        root.addView(tvDetail);
-        root.addView(btns);
         return root;
     }
 
     private void render() {
         tvCount.setText(String.valueOf(runningCount));
-        int remain = 312 - cardsSeen;
-        double tc = HiLo.trueCount(runningCount, Math.max(remain, 1));
-        tvDetail.setText("已记 " + cardsSeen + " 张 · 剩余 " + remain + " · TC=" + String.format("%.2f", tc));
-    }
 
-    /** 由无障碍服务调用：把最新计数同步到悬浮窗 */
-    public static FloatingService instance;
+        double tc = HiLo.trueCount(runningCount, cardsSeen);
+        tvDetail.setText("已记 " + cardsSeen + " / " + HiLo.TOTAL_CARDS
+                + " · 剩余 " + HiLo.decksRemaining(cardsSeen) + " 副 · TC=" + String.format("%.2f", tc));
+
+        // 洗牌提示
+        if (HiLo.shouldShuffle(cardsSeen)) {
+            tvShuffle.setText("⚠ 该洗牌了（已过 50%）— 点『清零』重来");
+            tvShuffle.setTextColor(Color.parseColor("#ff6b6b"));
+        } else {
+            int left = HiLo.cardsToShuffle(cardsSeen);
+            tvShuffle.setText("到洗牌还剩 " + left + " 张");
+            tvShuffle.setTextColor(Color.parseColor("#64d38a"));
+        }
+
+        // 推荐下注
+        tvBet.setText("推荐下注：" + HiLo.betText(runningCount, cardsSeen));
+
+        // 开关状态
+        bVib.setText(vibrateOn ? "震动 ●" : "震动 ○");
+        bSnd.setText(soundOn ? "音效 ●" : "音效 ○");
+    }
 
     public static void updateCount(int rc, int seen) {
         if (instance == null) return;
@@ -129,6 +280,7 @@ public class FloatingService extends Service {
     public void onDestroy() {
         super.onDestroy();
         if (view != null) wm.removeView(view);
+        if (toneGen != null) toneGen.release();
     }
 
     @Override
